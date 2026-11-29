@@ -10,7 +10,7 @@ import {
   TelescopeIcon,
   XIcon,
 } from "lucide-react"
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
 import { duration, researchRun, runCounts, type ResearchRun } from "@/lib/research"
 import { useResearchMode } from "@/lib/research-mode"
@@ -37,23 +37,28 @@ export function ResearchActivity() {
   )
   const working = run !== null && run.phase !== "done" && run.phase !== "stopped"
   const [open, setOpen] = useState(working)
-  const [seenWorking, setSeenWorking] = useState(working)
   const [seconds, setSeconds] = useState<number | null>(null)
   const [now, setNow] = useState(0)
-
-  if (seenWorking !== working) {
-    setSeenWorking(working)
-    setOpen(working)
-  }
+  const startedAt = useRef<number | null>(null)
 
   useEffect(() => {
-    if (!working) return
-    const start = Date.now()
-    const id = window.setInterval(() => setNow(Math.floor((Date.now() - start) / 1000)), 1000)
-    return () => {
-      window.clearInterval(id)
-      setSeconds(Math.max(1, Math.round((Date.now() - start) / 1000)))
+    setOpen((current) => (current === working ? current : working))
+    if (!working) {
+      const start = startedAt.current
+      startedAt.current = null
+      if (start !== null) {
+        setSeconds(Math.max(1, Math.round((Date.now() - start) / 1000)))
+      }
+      return
     }
+    const start = Date.now()
+    startedAt.current = start
+    setNow(0)
+    const id = window.setInterval(
+      () => setNow(Math.floor((Date.now() - start) / 1000)),
+      1000,
+    )
+    return () => window.clearInterval(id)
   }, [working])
 
   if (run === null) return null

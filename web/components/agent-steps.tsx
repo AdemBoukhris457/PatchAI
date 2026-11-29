@@ -245,21 +245,20 @@ export function AgentActivity({
   working: boolean
 }) {
   const [open, setOpen] = useState(working)
-  const [seenWorking, setSeenWorking] = useState(working)
   const [seconds, setSeconds] = useState<number | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const firstOpen = useRef(true)
-  if (seenWorking !== working) {
-    setSeenWorking(working)
-    setOpen(working)
-  }
+  const startedAt = useRef<number | null>(null)
   useEffect(() => {
-    if (!working) return
-    const start = Date.now()
-    return () => {
-      const elapsed = Math.max(1, Math.round((Date.now() - start) / 1000))
-      setSeconds(elapsed)
+    setOpen((current) => (current === working ? current : working))
+    if (working) {
+      startedAt.current = Date.now()
+      return
     }
+    const start = startedAt.current
+    startedAt.current = null
+    if (start === null) return
+    setSeconds(Math.max(1, Math.round((Date.now() - start) / 1000)))
   }, [working])
   useEffect(() => {
     if (firstOpen.current) {

@@ -194,24 +194,25 @@ export function ChainOfThought({
   )
   const working = group.status.type === "running"
   const [open, setOpen] = useState(working && !research)
-  const [seenWorking, setSeenWorking] = useState(working)
-  const [seenResearch, setSeenResearch] = useState(research)
   const [seconds, setSeconds] = useState<number | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  const startedAt = useRef<number | null>(null)
   const lockScroll = useScrollLock(rootRef, FOLD_MS)
 
-  if (seenWorking !== working || seenResearch !== research) {
-    setSeenWorking(working)
-    setSeenResearch(research)
-    setOpen(working && !research)
-  }
+  useEffect(() => {
+    const next = working && !research
+    setOpen((current) => (current === next ? current : next))
+  }, [working, research])
 
   useEffect(() => {
-    if (!working) return
-    const start = Date.now()
-    return () => {
-      setSeconds(Math.max(1, Math.round((Date.now() - start) / 1000)))
+    if (working) {
+      startedAt.current = Date.now()
+      return
     }
+    const start = startedAt.current
+    startedAt.current = null
+    if (start === null) return
+    setSeconds(Math.max(1, Math.round((Date.now() - start) / 1000)))
   }, [working])
 
   const label = research
@@ -228,6 +229,7 @@ export function ChainOfThought({
       ref={rootRef}
       open={open}
       onOpenChange={(next) => {
+        if (next === open) return
         lockScroll()
         setOpen(next)
       }}

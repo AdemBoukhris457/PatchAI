@@ -51,7 +51,6 @@ import {
   type ImageMessagePartComponent,
   type TextMessagePartComponent,
   type ToolCallMessagePartComponent,
-  unstable_useMessageStallDetection,
   useAuiState,
 } from "@assistant-ui/react";
 import {
@@ -647,6 +646,38 @@ const AnswerText: FC = () => {
   );
 };
 
+/** A number that changes only when the running reply's text or tool args change. */
+function useReplyStalled() {
+  const fingerprint = useAuiState((state) => {
+    if (state.message.status?.type !== "running") return "";
+    let size = 0;
+    for (const part of state.message.content) {
+      if (part.type === "text" || part.type === "reasoning") {
+        size += part.text.length;
+      } else if (part.type === "tool-call") {
+        size += part.argsText.length + (part.result !== undefined ? 1 : 0);
+      }
+    }
+    return `${state.message.content.length}:${size}`;
+  });
+  const running = fingerprint !== "";
+  const lastActivity = useRef(0);
+  const [stalled, setStalled] = useState(false);
+
+  useEffect(() => {
+    if (!running) {
+      setStalled((current) => (current ? false : current));
+      return;
+    }
+    lastActivity.current = Date.now();
+    setStalled((current) => (current ? false : current));
+    const id = window.setTimeout(() => setStalled(true), 2000);
+    return () => window.clearTimeout(id);
+  }, [running, fingerprint]);
+
+  return stalled;
+}
+
 const AssistantMessage: FC = () => {
   const {
     ToolFallback: ToolFallbackComponent = ToolFallback,
@@ -665,7 +696,7 @@ const AssistantMessage: FC = () => {
   const awaitingFirstPart = useAuiState(
     (state) => state.message.parts.length === 0,
   );
-  const { stalled } = unstable_useMessageStallDetection();
+  const stalled = useReplyStalled();
 
   const ACTION_BAR_PT = "pt-1.5";
   // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.
