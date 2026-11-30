@@ -6,7 +6,9 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { Streamdown } from "streamdown"
 
 import { Spinner } from "@/components/ui/spinner"
-import { toolLabel, toolSummary, workSummary } from "@/lib/tool-labels"
+import { stepName, toolLabel, toolPhrase, workSummary } from "@/lib/tool-labels"
+import { friendlyProblem, toolActivity } from "@/lib/tool-activity"
+import { ToolActivityList } from "@/components/tool-activity"
 import { cn } from "@/lib/utils"
 
 export type ActivityPart = DynamicToolUIPart | ReasoningUIPart
@@ -118,36 +120,52 @@ function Marker({ part }: { part: ActivityPart }) {
   return <Spinner aria-label="Running" className="size-3.5 text-muted-foreground" />
 }
 
-function Detail({ title, children }: { title: string; children: string }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <p className="text-xs text-muted-foreground">{title}</p>
-      <pre className="max-h-60 overflow-auto rounded-lg bg-muted/60 px-3 py-2 font-mono text-xs leading-5 whitespace-pre-wrap break-words text-foreground/90">
-        {children}
-      </pre>
-    </div>
-  )
-}
-
-function asText(value: unknown) {
-  if (typeof value === "string") {
-    return value
-  }
-  return JSON.stringify(value, null, 2) ?? ""
-}
-
-function hasInput(input: unknown) {
-  if (input === undefined || input === null) {
-    return false
-  }
-  return typeof input !== "object" || Object.keys(input).length > 0
-}
-
 function ToolRow({ part }: { part: DynamicToolUIPart }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const done = finished(part)
-  const summary = toolSummary(part.input)
+  const broke = failed(part)
+  const activity = toolActivity({
+    toolName: part.toolName,
+    args: part.input,
+    result: part.state === "output-available" ? part.output : undefined,
+    status: broke ? "failed" : done ? "done" : "running",
+  })
+  const label =
+    activity.label ??
+    toolPhrase(
+      stepName(part.toolName, part.input),
+      broke ? "failed" : done ? "done" : "running",
+    )
+  const detail =
+    activity.detail ??
+    (part.state === "output-error" && part.errorText ? friendlyProblem(part.errorText) : null)
+  const expandable = activity.lines.length > 0
+  const row = (
+    <>
+      <span className={cn("min-w-0", done ? "text-muted-foreground" : "text-foreground")}>
+        {label}
+        {detail ? <span className="text-muted-foreground/80"> · {detail}</span> : null}
+      </span>
+      {expandable ? (
+        <ChevronRightIcon
+          aria-hidden="true"
+          className={cn(
+            "size-3.5 shrink-0 text-muted-foreground opacity-0 transition group-hover/row:opacity-100 group-focus-visible/row:opacity-100",
+            open && "rotate-90 opacity-100",
+          )}
+        />
+      ) : null}
+    </>
+  )
+
+  if (!expandable) {
+    return (
+      <div className="flex min-w-0 items-center gap-2 py-1 text-sm">
+        {row}
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col">
@@ -158,41 +176,11 @@ function ToolRow({ part }: { part: DynamicToolUIPart }) {
         onClick={() => setOpen(!open)}
         className="group/row flex min-w-0 items-center gap-2 rounded-md py-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span
-          className={cn(
-            "shrink-0 transition-colors group-hover/row:text-foreground",
-            done ? "text-muted-foreground" : "text-foreground",
-          )}
-        >
-          {toolLabel(part.toolName, done)}
-        </span>
-        {summary ? (
-          <span className="min-w-0 truncate text-muted-foreground/80">
-            {summary}
-          </span>
-        ) : null}
-        <ChevronRightIcon
-          aria-hidden="true"
-          className={cn(
-            "size-3.5 shrink-0 text-muted-foreground opacity-0 transition group-hover/row:opacity-100 group-focus-visible/row:opacity-100",
-            open && "rotate-90 opacity-100",
-          )}
-        />
+        {row}
       </button>
       <Reveal id={id} open={open}>
-        <div className="flex flex-col gap-3 pt-1 pb-2">
-          {hasInput(part.input) ? (
-            <Detail title="Input">{asText(part.input)}</Detail>
-          ) : null}
-          {part.state === "output-available" ? (
-            <Detail title="Result">{asText(part.output)}</Detail>
-          ) : null}
-          {part.state === "output-error" ? (
-            <p className="text-sm text-destructive">{part.errorText}</p>
-          ) : null}
-          {!done ? (
-            <p className="text-sm text-muted-foreground">Waiting for the result…</p>
-          ) : null}
+        <div className="pt-1 pb-2">
+          <ToolActivityList lines={activity.lines} />
         </div>
       </Reveal>
     </div>

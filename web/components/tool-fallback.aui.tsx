@@ -31,7 +31,9 @@ import {
   type ToolCallMessagePartComponent,
 } from "@assistant-ui/react";
 import { stepName, toolPhrase } from "@/lib/tool-labels";
+import { activityStatus, toolActivity } from "@/lib/tool-activity";
 import { cn } from "@/lib/utils";
+import { ToolActivityList } from "./tool-activity";
 import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
@@ -144,6 +146,9 @@ function ToolFallbackTrigger({
   status,
   isError,
   responseDeliveryStatus,
+  labelOverride,
+  detail,
+  expandable = true,
   className,
   ...props
 }: React.ComponentProps<typeof CollapsibleTrigger> & {
@@ -151,6 +156,9 @@ function ToolFallbackTrigger({
   status?: ToolCallMessagePartStatus;
   isError?: ToolCallMessagePart["isError"];
   responseDeliveryStatus?: ToolCallMessagePart["responseDeliveryStatus"];
+  labelOverride?: string | null;
+  detail?: string | null;
+  expandable?: boolean;
 }) {
   const reportedType = status?.type ?? "complete";
   const statusType =
@@ -160,31 +168,25 @@ function ToolFallbackTrigger({
     status?.type === "incomplete" && status.reason === "cancelled";
 
   const Icon = statusIconMap[statusType];
+  const phrase = toolPhrase(
+    toolName,
+    statusType === "running"
+      ? "running"
+      : statusType === "requires-action"
+        ? "waiting"
+        : statusType === "incomplete"
+          ? isCancelled
+            ? "cancelled"
+            : "failed"
+          : "done",
+  );
   const label =
     responseDeliveryStatus === "queued"
       ? "Reply queued, not sent yet"
-      : toolPhrase(
-          toolName,
-          statusType === "running"
-            ? "running"
-            : statusType === "requires-action"
-              ? "waiting"
-              : statusType === "incomplete"
-                ? isCancelled
-                  ? "cancelled"
-                  : "failed"
-                : "done",
-        );
+      : (labelOverride ?? phrase);
 
-  return (
-    <CollapsibleTrigger
-      data-slot="tool-fallback-trigger"
-      className={cn(
-        "aui-tool-fallback-trigger group/trigger text-muted-foreground hover:text-foreground flex w-fit max-w-full origin-left items-center gap-2 py-1.5 text-sm transition-[color,scale] active:scale-[0.98]",
-        className,
-      )}
-      {...props}
-    >
+  const body = (
+    <>
       <Icon
         data-slot="tool-fallback-trigger-icon"
         className={cn(
@@ -202,8 +204,36 @@ function ToolFallbackTrigger({
         )}
       >
         {label}
+        {detail ? <span className="text-muted-foreground/80"> · {detail}</span> : null}
       </span>
       <ToolFallbackDuration />
+    </>
+  );
+
+  if (!expandable) {
+    return (
+      <div
+        data-slot="tool-fallback-trigger"
+        className={cn(
+          "aui-tool-fallback-trigger text-muted-foreground flex w-fit max-w-full items-center gap-2 py-1.5 text-sm",
+          className,
+        )}
+      >
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <CollapsibleTrigger
+      data-slot="tool-fallback-trigger"
+      className={cn(
+        "aui-tool-fallback-trigger group/trigger text-muted-foreground hover:text-foreground flex w-fit max-w-full origin-left items-center gap-2 py-1.5 text-sm transition-[color,scale] active:scale-[0.98]",
+        className,
+      )}
+      {...props}
+    >
+      {body}
       <ChevronDownIcon
         data-slot="tool-fallback-trigger-chevron"
         className={cn(
@@ -1207,7 +1237,6 @@ function ToolFallbackApprovalImpl({
 const ToolFallbackImpl: ToolCallMessagePartComponent = ({
   toolName,
   args,
-  argsText,
   result,
   isError,
   status,
@@ -1218,8 +1247,6 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = ({
   approval,
   respondToApproval,
 }) => {
-  const isCancelled =
-    status?.type === "incomplete" && status.reason === "cancelled";
   const isRequiresAction = status?.type === "requires-action";
   const shouldRenderApproval =
     approval != null ||
@@ -1232,6 +1259,13 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = ({
     setPrevRequiresAction(isRequiresAction);
     if (isRequiresAction) setOpen(true);
   }
+  const activity = toolActivity({
+    toolName,
+    args,
+    result,
+    status: activityStatus(status, isError),
+  });
+  const expandable = activity.lines.length > 0 || shouldRenderApproval;
   const approvalHadFocusRef = useRef(false);
   const approvalElementRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -1258,20 +1292,24 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = ({
     }
   }, [approval, isRequiresAction, status?.type]);
 
+  const trigger = (
+    <ToolFallbackTrigger
+      toolName={stepName(toolName, args)}
+      status={status}
+      isError={isError}
+      responseDeliveryStatus={responseDeliveryStatus}
+      labelOverride={activity.label}
+      detail={activity.detail}
+      expandable={expandable}
+    />
+  );
+
+  if (!expandable) return trigger;
+
   return (
     <ToolFallbackRoot open={open} onOpenChange={setOpen}>
-      <ToolFallbackTrigger
-        toolName={stepName(toolName, args)}
-        status={status}
-        isError={isError}
-        responseDeliveryStatus={responseDeliveryStatus}
-      />
+      {trigger}
       <ToolFallbackContent>
-        <ToolFallbackError status={status} />
-        <ToolFallbackArgs
-          argsText={argsText}
-          className={cn(isCancelled && "opacity-60")}
-        />
         {shouldRenderApproval && (
           <ToolFallbackApproval
             addResult={addResult}
@@ -1302,7 +1340,7 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = ({
             }}
           />
         )}
-        <ToolFallbackResult result={result} />
+        <ToolActivityList lines={activity.lines} />
       </ToolFallbackContent>
     </ToolFallbackRoot>
   );

@@ -9,7 +9,19 @@ const LABELS: Record<string, { running: string; done: string; plain?: string }> 
   write_file: { running: "Saving a file", done: "Saved a file" },
   edit_file: { running: "Editing a file", done: "Edited a file" },
   glob: { running: "Finding files", done: "Found files" },
-  grep: { running: "Searching files", done: "Searched files" },
+  grep: { running: "Searching the project", done: "Searched the project" },
+  current_time: { running: "Checking the time", done: "Checked the time", plain: "the time" },
+  research_round: {
+    running: "Starting a research round",
+    done: "Finished a research round",
+    plain: "the research round",
+  },
+  flood_claims: {
+    running: "Checking flood claims",
+    done: "Checked flood claims",
+    plain: "flood claims",
+  },
+  execute: { running: "Running a command", done: "Ran a command", plain: "the command" },
   read_pdf_source: {
     running: "Reading the document",
     done: "Read the document",
@@ -19,6 +31,16 @@ const LABELS: Record<string, { running: string; done: string; plain?: string }> 
     running: "Reading the deck",
     done: "Read the deck",
     plain: "the deck",
+  },
+  read_docx_source: {
+    running: "Reading the document",
+    done: "Read the document",
+    plain: "the document",
+  },
+  read_markdown_source: {
+    running: "Reading the note",
+    done: "Read the note",
+    plain: "the note",
   },
 }
 
