@@ -1,0 +1,43 @@
+services:
+  agent:
+    build:
+      context: .
+      target: agent
+    env_file:
+      - .env
+    environment:
+      PATCHAI_HOST: "0.0.0.0"
+      MPLBACKEND: Agg
+    volumes:
+      - exports:/app/exports
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import socket; socket.create_connection(('127.0.0.1', 8765), 2).close()",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      target: web
+    environment:
+      PATCHAI_URL: http://agent:8765/chat
+    ports:
+      - "3000:3000"
+    volumes:
+      - exports:/app/exports
+    depends_on:
+      agent:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  exports:

@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+import os
 import select
 import socket
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
@@ -39,9 +40,9 @@ class WebChannel:
 
     name = "web"
 
-    def __init__(self, host: str = "127.0.0.1", port: int = 8765) -> None:
-        self.host = host
-        self.port = port
+    def __init__(self, host: str | None = None, port: int | None = None) -> None:
+        self.host = _listen_host() if host is None else host
+        self.port = _listen_port() if port is None else port
         self.ready = False
         self._httpd: ThreadingHTTPServer | None = None
 
@@ -64,6 +65,25 @@ class WebChannel:
             httpd.server_close()
             self._httpd = None
             self.ready = False
+
+
+def _listen_host() -> str:
+    """The bind address. Local runs stay on localhost. Compose sets ``0.0.0.0``."""
+    host = os.environ.get("PATCHAI_HOST", "").strip()
+    return host or "127.0.0.1"
+
+
+def _listen_port() -> int:
+    raw = os.environ.get("PATCHAI_PORT", "").strip()
+    if not raw:
+        return 8765
+    try:
+        port = int(raw)
+    except ValueError:
+        return 8765
+    if 0 <= port <= 65535:
+        return port
+    return 8765
 
 
 def _plain(handler: BaseHTTPRequestHandler, status: int, text: str) -> None:

@@ -1,0 +1,15 @@
+.git
+.venv
+venv
+**/node_modules
+**/.next
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/*.egg-info
+.env
+exports
+docs/_frames
+_probe_fork.py

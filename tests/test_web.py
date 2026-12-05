@@ -396,3 +396,21 @@ def _post_with_headers(
             return response.status, response.read().decode(), dict(response.headers)
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read().decode(), dict(exc.headers)
+
+
+def test_listen_address_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PATCHAI_HOST", "0.0.0.0")
+    monkeypatch.setenv("PATCHAI_PORT", "9000")
+    channel = WebChannel()
+    assert channel.host == "0.0.0.0"
+    assert channel.port == 9000
+
+
+def test_listen_address_stays_on_localhost_without_an_override(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("PATCHAI_HOST", raising=False)
+    monkeypatch.delenv("PATCHAI_PORT", raising=False)
+    channel = WebChannel()
+    assert channel.host == "127.0.0.1"
+    assert channel.port == 8765

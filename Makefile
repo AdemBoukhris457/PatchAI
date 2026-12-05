@@ -12,7 +12,7 @@ endif
 
 EXTRAS := dev,pdf,pptx,md,docx,search
 
-.PHONY: help install agent web dev test typecheck check capture
+.PHONY: help install agent web dev test typecheck check capture docker
 
 help:
 	@echo agent      Start the agent at http://127.0.0.1:8765
@@ -23,6 +23,7 @@ help:
 	@echo typecheck  Typecheck the web app
 	@echo check      Run the tests and the typecheck
 	@echo capture    Refresh the README pictures while both servers are running
+	@echo docker     Build and start the chat in Docker
 
 install:
 ifeq ($(OS),Windows_NT)
@@ -52,3 +53,6 @@ check: test typecheck
 
 capture:
 	cd web && npm run capture
+
+docker:
+	docker compose up --build
